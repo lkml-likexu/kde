@@ -8,34 +8,53 @@
 >    - ❔ 未自动检索到合入记录：**并不等于未合入**——文档常链接早期版本（RFC/v1），而合入的多为改版；此类需人工确认。
 > 3. 自动判定为高精度但低召回（确认合入 96 条），存在漏判；如需对某条深入核实可单独指出。
 
-## 2026年 第12期 (Start From 2026/11/01)
+## 2026年 第12期 (Start From 2026/12/01)
 
-1. **[kasan: introduce page-granularity poisoning API](https://lore.kernel.org/all/20261201-kasan-poison-pages-v1-0-6b262a1e4c2f@google.com)**（Pierre-Clément Tosi，Google）
-   新增 `kasan_[un]poison_pages()` 接口，按页处理 KASAN 标记，为利用 arm64 MTE 的整页打标签指令做准备，以提升 KASAN_HW_TAGS 性能。实测最高可快约 26 倍，调用点代码也更小。不支持该功能的架构自动回退到原有实现，行为不变。
+### Include all global vars in vmlinux & module BTF
+ - https://lore.kernel.org/all/20261208010400.2462647-1-stephen.s.brennan@oracle.com/
+ - 该补丁集通过 `pahole` 将全局变量纳入 vmlinux 与模块 BTF，并支持按需加载模块以控制内存开销，解决符号去重、重叠和偏移问题，使 drgn 等调试器无需 DWARF 即可调试内核。
+### bpf: Share subprogs between programs
+ - https://lore.kernel.org/all/20261202212743.647706-1-alexei.starovoitov@gmail.com/
+ - 该补丁集允许多个 BPF 程序在单次 `BPF_PROG_LOAD` 中共享同一份公共子程序代码，避免重复验证与 JIT 编译，显著降低代码体积、加载耗时与缓存占用（如 `sched_ext` 调度器）。
+### fs: Introduce the Integrity Digest Cache
+ - https://lore.kernel.org/all/20261207144609.401439-1-roberto.sassu@huaweicloud.com
+ - 该补丁集在 VFS 层引入策略中立的完整性摘要缓存，解析摘要列表并通过 fsnotify 跟踪变更，供 IMA、IPE 和 BPF LSM 查询，可减少 TPM 操作、免去逐文件签名并简化策略。
+### mm: mandatory virtual swap
+ - https://lore.kernel.org/all/20261203220010.1302207-1-nphamcs@gmail.com
+ - 该补丁集引入并强制启用虚拟交换空间（vswap），将 swap 条目与物理槽位解耦，使 zswap 和全零页无需占用磁盘空间，并支持动态扩容与高效后端迁移，同时精简代码与元数据开销。
+### runfd: Staged namespace execution
+ - https://lore.kernel.org/all/20261205032633.1702772-1-jarkko@kernel.org
+ - 该 RFC 引入控制描述符 `runfd()`，将容器命名空间构建与进程运行解耦：先通过 fd 从外部配置空挂载空间和 ID 映射，完成后再启动进程，消除容器运行时的辅助进程与 C 跳板。
+### printk: console: Per-console loglevels
+ - https://lore.kernel.org/all/cover.1796617059.git.chris@chrisdown.name
+ - 该补丁集支持按控制台独立设置日志级别（通过启动参数或 sysfs），避免串口等慢速控制台因日志过多引发应用卡顿，同时新增 `kernel.console_loglevel` 以逐步替代 `kernel.printk`。
 
-2. **[tools/arch/x86/pmtctl: Add Intel PMT command-line tool](https://lore.kernel.org/all/cover.1795374925.git.david.e.box@linux.intel.com/)**（David E. Box，Intel，v2）
-   新增 `pmtctl` 命令行工具，用于列出并采样 Intel PMT 硬件遥测指标，用法类似 `perf stat`。指标定义从 Intel 发布的 XML 转换成 JSON，运行时加载。v2 按审阅意见重写，代码量减半，并修复了多个 bug。
+### **[kasan: introduce page-granularity poisoning API](https://lore.kernel.org/all/20261201-kasan-poison-pages-v1-0-6b262a1e4c2f@google.com)**（Pierre-Clément Tosi，Google）
+- 新增 `kasan_[un]poison_pages()` 接口，按页处理 KASAN 标记，为利用 arm64 MTE 的整页打标签指令做准备，以提升 KASAN_HW_TAGS 性能。实测最高可快约 26 倍，调用点代码也更小。不支持该功能的架构自动回退到原有实现，行为不变。
 
-3. **[KVM: x86/pmu: Dynamic mediated PMU context switching](https://lore.kernel.org/all/20261124002303.1785363-1-yosry@kernel.org)**（Yosry Ahmed，RFC）
-   使用 mediated PMU 时，每次慢路径 VM-Exit 都要切换 PMU 上下文，CPUID 吞吐最多下降到三分之一。本系列改为延迟切换：只有宿主 perf 存在冲突事件时才切回，否则由 perf 按需收回。同时处理了 Intel PT/BTS 等共用中断机制的边界情况。
+### **[tools/arch/x86/pmtctl: Add Intel PMT command-line tool](https://lore.kernel.org/all/cover.1795374925.git.david.e.box@linux.intel.com/)**（David E. Box，Intel，v2）
+- 新增 `pmtctl` 命令行工具，用于列出并采样 Intel PMT 硬件遥测指标，用法类似 `perf stat`。指标定义从 Intel 发布的 XML 转换成 JSON，运行时加载。v2 按审阅意见重写，代码量减半，并修复了多个 bug。
 
-4. **[memcg: effective high limit that avoids isolation issues](https://lore.kernel.org/all/20261122024737.2741569-1-shakeel.butt@linux.dev/)**（Shakeel Butt，RFC）
-   任务在计费路径同步执行 memory.high 回收时，会一直持有 cgroup_mutex、btrfs 树锁等全局锁，拖累其他 cgroup，Meta 线上观测到长达 30 分钟的阻塞。本系列把 memory.high 改回异步执行：在返回用户态时，或在 mlock、写入等大批量操作中不持锁的位置分段回收。
+### **[KVM: x86/pmu: Dynamic mediated PMU context switching](https://lore.kernel.org/all/20261124002303.1785363-1-yosry@kernel.org)**（Yosry Ahmed，RFC）
+- 使用 mediated PMU 时，每次慢路径 VM-Exit 都要切换 PMU 上下文，CPUID 吞吐最多下降到三分之一。本系列改为延迟切换：只有宿主 perf 存在冲突事件时才切回，否则由 perf 按需收回。同时处理了 Intel PT/BTS 等共用中断机制的边界情况。
 
-5. **[Guest support for Enhanced SMT Protection](https://lore.kernel.org/all/cover.1794935627.git.prsampat@amd.com/)**（Pratik Sampat，AMD，v5）
-   为 SEV-SNP guest 加入 ESMTP 支持：由硬件保证某个 vCPU 运行时，同一物理核上的 SMT 兄弟线程要么空闲，要么运行同一 guest 的合法兄弟 vCPU，以缓解侧信道风险。本版只包含 guest 侧，计划经 tip 树合入；KVM host 侧另行提交。
+### **[memcg: effective high limit that avoids isolation issues](https://lore.kernel.org/all/20261122024737.2741569-1-shakeel.butt@linux.dev/)**（Shakeel Butt，RFC）
+- 任务在计费路径同步执行 memory.high 回收时，会一直持有 cgroup_mutex、btrfs 树锁等全局锁，拖累其他 cgroup，Meta 线上观测到长达 30 分钟的阻塞。本系列把 memory.high 改回异步执行：在返回用户态时，或在 mlock、写入等大批量操作中不持锁的位置分段回收。
 
-6. **[security: introduce Kernel Assurance Plane](https://lore.kernel.org/all/20261123114308.8103-1-harisudhan@armoriq.io/)**（Harihara Sudhan，RFC v4）
-   提出 KAP 安全模块，引入 igroup 内核对象。它是按任务目标划分的授权上下文，可由外部控制器在 worker 运行中原地收紧或撤销权限。v4 修复了自动审查发现的 UAF、信息泄露、fail-open 等问题。是否应与 Landlock 整合仍待讨论。
+### **[Guest support for Enhanced SMT Protection](https://lore.kernel.org/all/cover.1794935627.git.prsampat@amd.com/)**（Pratik Sampat，AMD，v5）
+- 为 SEV-SNP guest 加入 ESMTP 支持：由硬件保证某个 vCPU 运行时，同一物理核上的 SMT 兄弟线程要么空闲，要么运行同一 guest 的合法兄弟 vCPU，以缓解侧信道风险。本版只包含 guest 侧，计划经 tip 树合入；KVM host 侧另行提交。
 
-7. **[vsock: add datagram support to virtio and vhost](https://lore.kernel.org/all/20261124-vsock-dgram-support-v4-0-3607484e85e8@redhat.com)**（Red Hat，RFC v4）
-   为 virtio-vsock 和 vhost-vsock 增加 SOCK_DGRAM 支持，通过特性位协商。单个报文最大 64 KiB，接收端可分片并重组，尽力投递，没有确认和重传。数据报使用独立端口空间，按目的地选择传输通道，VMCI 作为后备。virtio 规范仍需审阅。
+### **[security: introduce Kernel Assurance Plane](https://lore.kernel.org/all/20261123114308.8103-1-harisudhan@armoriq.io/)**（Harihara Sudhan，RFC v4）
+- 提出 KAP 安全模块，引入 igroup 内核对象。它是按任务目标划分的授权上下文，可由外部控制器在 worker 运行中原地收紧或撤销权限。v4 修复了自动审查发现的 UAF、信息泄露、fail-open 等问题。是否应与 Landlock 整合仍待讨论。
 
-8. **[multiple-filesystems: prepare for changes to VFS locking](https://lore.kernel.org/all/20261125034543.4084039-1-neilb@ownmail.net/)**（NeilBrown，v3）
-   为把 `d_alloc_parallel()` 移到 i_rwsem 之外调用做准备，修改 coda、hostfs、afs、procfs 和 VFS：不再在持有 i_rwsem 时调用它，并避免操作进行中过早 `d_drop()`。本版回退了 LOOKUP_SHARED，hostfs 和 afs 仍在等维护者的 Ack。
+### **[vsock: add datagram support to virtio and vhost](https://lore.kernel.org/all/20261124-vsock-dgram-support-v4-0-3607484e85e8@redhat.com)**（Red Hat，RFC v4）
+- 为 virtio-vsock 和 vhost-vsock 增加 SOCK_DGRAM 支持，通过特性位协商。单个报文最大 64 KiB，接收端可分片并重组，尽力投递，没有确认和重传。数据报使用独立端口空间，按目的地选择传输通道，VMCI 作为后备。virtio 规范仍需审阅。
 
-9. **[ksmbd: splice READ payloads over TCP](http://lore.kernel.org/all/20261124132554.1185817-1-huiwen.he@linux.dev)**（Huiwen He）
-   ksmbd 处理 READ 请求时，改用 MSG_SPLICE_PAGES 直接把数据页交给 TCP 发送，发送队列中也保留页面引用，省去两次拷贝。在 fio 顺序读测试中，大块 I/O 吞吐最高提升约 60%，每 GiB 的 CPU 开销明显下降。
+### **[multiple-filesystems: prepare for changes to VFS locking](https://lore.kernel.org/all/20261125034543.4084039-1-neilb@ownmail.net/)**（NeilBrown，v3）
+- 为把 `d_alloc_parallel()` 移到 i_rwsem 之外调用做准备，修改 coda、hostfs、afs、procfs 和 VFS：不再在持有 i_rwsem 时调用它，并避免操作进行中过早 `d_drop()`。本版回退了 LOOKUP_SHARED，hostfs 和 afs 仍在等维护者的 Ack。
+
+### **[ksmbd: splice READ payloads over TCP](http://lore.kernel.org/all/20261124132554.1185817-1-huiwen.he@linux.dev)**（Huiwen He）
+- ksmbd 处理 READ 请求时，改用 MSG_SPLICE_PAGES 直接把数据页交给 TCP 发送，发送队列中也保留页面引用，省去两次拷贝。在 fio 顺序读测试中，大块 I/O 吞吐最高提升约 60%，每 GiB 的 CPU 开销明显下降。
    
 ## 2026年 第11期 (Start From 2026/11/01)
 
