@@ -10,6 +10,25 @@
 
 ## 2026年 第12期 (Start From 2026/12/01)
 
+### io_uring: speculative issue on kernel virtual threads
+ - https://lore.kernel.org/all/cover.1797005462.git.zhangweichen2026@iscas.ac.cn
+ - 用池化内核虚拟线程实现投机提交：睡眠时交回提交者、由 io-wq 续跑，吞吐接近 TIH，并含锁持有者互助。
+### Host support for SMT and Enhanced SMT Protection
+ - https://lore.kernel.org/all/cover.1797289143.git.prsampat@amd.com/
+ - 为 SEV-SNP 提供主机侧 SMTP/ESMTP：限制 SMT 兄弟线程可运行内容，降低共享核侧信道风险（Zen4/Zen5）。
+### vsock: Let the host load BPF programs into the guest
+ - https://lore.kernel.org/all/20261210185254.555018-1-stjepan.poljak@gmail.com
+ - 主机经 vsock 下发 bpf()，客户机内核线程执行；主机直读 ringbuf 页，无需客户机用户态，事件无 exit/拷贝。
+### Private NUMA nodes
+ - https://lore.kernel.org/all/20261211-private-numa-nodes-v7-0-1be29f58c80f@gourry.net/
+ - 主机经 vsock 下发 bpf()，客户机内核线程执行；主机直读 ringbuf 页，无需客户机用户态，事件无 exit/拷贝。
+### io_uring/loop: add timeout support for BPF event loops
+ - https://lore.kernel.org/all/20261215234658.46299-2-miolini@gmail.com
+ - 引入 N_MEMORY_COMMON/PRIVATE：私有节点走 buddy 但不参与普通回退分配，适于 HBM/加速器等显式放置内存。
+### Ring Buffer Record API
+ - https://lore.kernel.org/all/cover.1797349889.git.memxor@gmail.com/
+ - 为 `iou_loop_params` 增加绝对时间超时与 `wait_res`，便于 BPF loop_step 做自适应等待，无需依赖 TIMEOUT 请求。
+
 ### Include all global vars in vmlinux & module BTF
  - https://lore.kernel.org/all/20261208010400.2462647-1-stephen.s.brennan@oracle.com/
  - 该补丁集通过 `pahole` 将全局变量纳入 vmlinux 与模块 BTF，并支持按需加载模块以控制内存开销，解决符号去重、重叠和偏移问题，使 drgn 等调试器无需 DWARF 即可调试内核。
